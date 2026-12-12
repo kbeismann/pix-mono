@@ -47,6 +47,7 @@ import {
 	type SudoResult,
 	validateSudoPassword,
 } from "./lib.ts";
+import { registerNestedSudoPrompts } from "./nested-prompt.ts";
 import { renderSudoCall, renderSudoResult } from "./render.ts";
 import {
 	cancelResult,
@@ -345,6 +346,7 @@ function register(pi: ExtensionAPI): void {
 	// sudo does not exist on Windows (catalog: UNIX only). Registering the tool
 	// there only offers the model a command that can never run.
 	if (currentPlatform().os === "win32") return;
+	registerNestedSudoPrompts(pi);
 	pi.registerTool({
 		name: "sudo_run",
 		...({ exposure: "deferred" } as const),

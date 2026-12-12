@@ -1,13 +1,14 @@
 /**
  * pix-pretty/gate-overlay — shared permission dialog component.
  *
- * One component, two modes:
+ * One component, three modes:
  *   "confirm" — SelectList only. Used by pix-gate (command gating) and pix-ssh
  *               (host confirm when no password is missing).
  *   "sudo"    — SelectList → masked password input. Used by pix-sudo and pix-ssh
  *               (SSH login + remote sudo password entry).
+ *   "password" — Masked input only. Authentication follows a separate approval.
  *
- * Both modes share: rounded modal frame (╭─╮╰─╯), solid bg, accent border,
+ * The modes share: rounded modal frame (╭─╮╰─╯), solid bg, accent border,
  * title, body lines, optional countdown. Same visual style as pix-ask.
  *
  * Design goals:
@@ -88,7 +89,8 @@ export interface ConfirmConfig extends BaseConfig {
 }
 
 export interface SudoConfig extends BaseConfig {
-	mode: "sudo";
+	/** Start at the masked field when the caller already obtained approval. */
+	mode: "sudo" | "password";
 	/** Label for the password input hint. Default "Sudo password:" */
 	passwordLabel?: string;
 	/** Validate an entered password without closing the overlay. */
@@ -223,7 +225,8 @@ function buildSections(opts: {
 		footer.push("");
 		footer.push(theme.fg("muted", "↑↓ choose • ←→/PgUp/PgDn inspect • enter select • esc deny"));
 	} else {
-		const label = config.mode === "sudo" ? (config.passwordLabel ?? "Sudo password:") : "Password:";
+		const label =
+			config.mode === "confirm" ? "Password:" : (config.passwordLabel ?? "Sudo password:");
 		footer.push(theme.fg("dim", label));
 		if (passwordStatus)
 			footer.push(
@@ -281,12 +284,12 @@ export async function showOverlay(ui: OverlayUI, config: OverlayConfig): Promise
 	try {
 		return (
 			(await withUserPrompt(
-				{ kind: config.mode === "sudo" ? "auth" : "permission", message: config.title },
+				{ kind: config.mode === "confirm" ? "permission" : "auth", message: config.title },
 				(options) =>
 					ui.custom<OverlayResult>((tui, theme, kb, done) => {
 						const pageKeybindings = asPageKeybindings(kb);
 						type Stage = "select" | "password";
-						let stage: Stage = "select";
+						let stage: Stage = config.mode === "password" ? "password" : "select";
 						const validation = new AbortController();
 						let countdownLine: string | undefined;
 						let passwordStatus: string | undefined;
@@ -360,7 +363,7 @@ export async function showOverlay(ui: OverlayUI, config: OverlayConfig): Promise
 						selectList.onCancel = () => finish({ action: "denied" });
 
 						maskedInput.onSubmit = async (pw) => {
-							if (config.mode !== "sudo" || !config.validatePassword) {
+							if (config.mode === "confirm" || !config.validatePassword) {
 								finish({ action: "approved", password: pw, choice: picked });
 								return;
 							}

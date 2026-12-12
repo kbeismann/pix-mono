@@ -191,6 +191,7 @@ function makeHost(onState?: (state: string) => void) {
 	}
 	const pi = {
 		events,
+		on: () => () => {},
 		registerTool(def: SudoToolDefinition) {
 			captured = def;
 		},
@@ -1069,6 +1070,7 @@ describe("platform guard", () => {
 			const names: string[] = [];
 			registerSudo({
 				events: createEventBus(),
+				on: () => () => {},
 				registerTool: (d: { name: string }) => names.push(d.name),
 			} as never);
 			return names;

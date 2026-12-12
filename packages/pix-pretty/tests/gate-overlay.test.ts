@@ -452,6 +452,42 @@ function makeTimerUI(onReady?: (comp: Wired) => void): OverlayUI {
 	};
 }
 
+describe("showOverlay — password-only mode", () => {
+	test("asks for masked input without showing another confirmation", async () => {
+		let rendered = "";
+		let options: unknown;
+		const result = await showOverlay(
+			makeUI(
+				(component) => {
+					component.handleInput("fixture-password");
+					rendered = component.render(80).join("\n");
+					component.handleInput(ENTER);
+				},
+				(value) => {
+					options = value;
+				},
+			),
+			{ mode: "password", title: "Sudo authentication" },
+		);
+		expect(rendered).toContain("Sudo password:");
+		expect(rendered).not.toContain("Allow");
+		expect(rendered).not.toContain("fixture-password");
+		expect(options).toMatchObject({ blocked: { kind: "auth", message: "Sudo authentication" } });
+		expect(result).toEqual({ action: "approved", password: "fixture-password" });
+	});
+
+	test("Escape discards the password", async () => {
+		const result = await showOverlay(
+			makeUI((component) => {
+				component.handleInput("fixture-password");
+				component.handleInput("\x1b");
+			}),
+			{ mode: "password", title: "Sudo authentication" },
+		);
+		expect(result).toEqual({ action: "denied" });
+	});
+});
+
 describe("showOverlay — auto-deny timer", () => {
 	test("expires to timeout when left untouched", async () => {
 		jest.useFakeTimers();

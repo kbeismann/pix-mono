@@ -2,6 +2,14 @@
 	"name": "pix-mono",
 	"version": "0.0.0",
 	"private": true,
+	"pi": {
+		"extensions": [
+			"packages/pix-sudo/src/index.ts"
+		],
+		"skills": [
+			"packages/pix-sudo/skills"
+		]
+	},
 	"description": "Monorepo of Pi Coding Agent extensions (pix-*)",
 	"type": "module",
 	"workspaces": [
