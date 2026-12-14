@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { PROC_DIR, ProcManager } from "../src/manager.ts";
+import { keySequence, PROC_DIR, ProcManager } from "../src/manager.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -211,5 +211,72 @@ describe.skipIf(process.platform === "win32")("ProcManager lifecycle", () => {
 		const orphans = await mgr.findOrphans();
 		expect(orphans.filter((o) => bad.includes(o.handle))).toEqual([]);
 		for (const h of bad) expect(existsSync(join(PROC_DIR, `${h}.pid`))).toBe(false);
+	});
+});
+
+describe("interactive (PTY) liveness", () => {
+	test.skipIf(process.platform !== "win32")(
+		"checkCap keeps a live PTY process running",
+		async () => {
+			const mgr = new ProcManager();
+			const m = await mgr.startPty("set /p a=ok? & echo got:%a%", process.cwd());
+			await until(() => false, 500);
+			mgr.checkCap(m.handle);
+			expect(m.status).toBe("running");
+			expect(mgr.send(m.handle, "y", ["Enter"]).ok).toBe(true);
+			await until(() => false, 500);
+			expect((await mgr.screen(m.handle))?.join("\n")).toContain("ok? y");
+			await mgr.shutdown();
+		},
+	);
+});
+
+describe.skipIf(process.platform === "win32")("interactive (PTY)", () => {
+	// node-pty reports an instant exit under Bun (Pi itself runs on Node); verified manually on Node.
+	test.skipIf(typeof Bun !== "undefined")("answers a Y/n prompt and shows the screen", async () => {
+		const mgr = new ProcManager();
+		const m = await mgr.startPty(
+			"printf 'ok? [Y/n] '; read a; echo got:$a; sleep 5",
+			process.cwd(),
+		);
+		await until(() => false, 500);
+		expect((await mgr.screen(m.handle))?.join("\n")).toContain("ok? [Y/n]");
+		expect(mgr.send(m.handle, "y", ["Enter"]).ok).toBe(true);
+		await until(() => false, 500);
+		expect((await mgr.screen(m.handle))?.join("\n")).toContain("got:y");
+		expect(mgr.send(m.handle, "", ["Bogus"]).ok).toBe(false);
+		await mgr.stop(m.handle, 200);
+		await mgr.shutdown();
+	});
+
+	test("keySequence maps control keys", () => {
+		expect(keySequence("C-c")).toBe("\x03");
+		expect(keySequence("Enter")).toBe("\r");
+		expect(keySequence("M-x")).toBe("\x1bx");
+		expect(keySequence("nope")).toBeUndefined();
+	});
+});
+
+describe("keySequence common keys", () => {
+	test("function, insert and shift-tab", () => {
+		expect(keySequence("F1")).toBe("\x1bOP");
+		expect(keySequence("f5")).toBe("\x1b[15~");
+		expect(keySequence("F12")).toBe("\x1b[24~");
+		expect(keySequence("Insert")).toBe("\x1b[2~");
+		expect(keySequence("S-Tab")).toBe("\x1b[Z");
+	});
+
+	test("modified arrows use the xterm modifier code", () => {
+		expect(keySequence("C-Left")).toBe("\x1b[1;5D");
+		expect(keySequence("M-Right")).toBe("\x1b[1;3C");
+		expect(keySequence("S-Up")).toBe("\x1b[1;2A");
+		expect(keySequence("C-S-End")).toBe("\x1b[1;6F");
+	});
+
+	test("existing keys still work", () => {
+		expect(keySequence("C-c")).toBe("\x03");
+		expect(keySequence("M-x")).toBe("\x1bx");
+		expect(keySequence("Enter")).toBe("\r");
+		expect(keySequence("nope")).toBeUndefined();
 	});
 });

@@ -1,6 +1,6 @@
 {
 	"name": "@xynogen/pix-proc",
-	"version": "0.3.0",
+	"version": "0.4.0",
 	"description": "Pi tool — run and manage long-lived processes (npm run dev, vite, python) that outlive a turn",
 	"type": "module",
 	"main": "src/index.ts",
@@ -48,8 +48,10 @@
 		"access": "public"
 	},
 	"dependencies": {
+		"@xterm/headless": "^6.0.0",
 		"@xynogen/pix-pretty": "^3.4.0",
-		"@xynogen/pix-runtime": "^0.22.2"
+		"@xynogen/pix-runtime": "^0.22.2",
+		"node-pty": "^1.1.0"
 	},
 	"peerDependencies": {
 		"typebox": "*",
